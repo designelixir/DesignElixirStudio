@@ -93,7 +93,8 @@
 
 #root { width: 1126px; max-width: 100%; margin: 0 auto; text-align: center; min-height: 100svh; display: flex; flex-direction: column; box-sizing: border-box; }
 
-body { margin: 0; }
+html { overflow-x: hidden; }
+body { margin: 0; overflow-x: hidden; }
 button {cursor: pointer; transition: all 0.5s ease;}
 
 .star-icon {height: 15px; margin: 0 15px;}
@@ -156,39 +157,96 @@ button {cursor: pointer; transition: all 0.5s ease;}
 
 
 /* Canvas */
-.scene-layer { position: fixed; inset: 0; z-index: 0; }
-.scene-layer canvas { display: block; width: 100%; height: 100%; }
+.scene-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0;}
+
+.scene-container-stars {position: absolute; inset: 0; background-image: url('/scene/layer0b-stars.svg'); background-size: contain; background-repeat: no-repeat; background-position: center top; }
+.scene-wrapper {position: fixed; top: 0; left: 0; width: 100%; height: 100%; inset: 0; z-index: 0;  opacity: 0.5;}
+.scene-wrapper canvas { display: block; width: 100%; height: 100%; }
 .overlay-layer { position: absolute; inset: 0; pointer-events: none; }
 .overlay-no-click {pointer-events: none;}
 #scroll-debug { position: fixed; bottom: 10px; right: 10px; z-index: 999; padding: 4px 10px; background: rgba(0,0,0,0.6); color: #fff; font-size: 12px; font-family: monospace; border-radius: 4px; pointer-events: none; }
 #wall-scale-debug { position: fixed; bottom: 38px; right: 10px; z-index: 999; padding: 4px 10px; background: rgba(0,0,0,0.6); color: #fff; font-size: 12px; font-family: monospace; border-radius: 4px; pointer-events: none; }
 
-/* Scene */
-/* Two-segment scale: 10 -> 4 over scroll 0-0.45, then 4 -> 1 over 0.45-1.
-   --wall-seg1 ramps 0->6 across the first segment then holds at 6 (the
-   min() caps it); --wall-seg2 stays 0 until 0.45 then ramps 0->3 across the
-   second. Scale = 10 - seg1 - seg2, so it lands exactly on 10/4/1 at
-   scroll 0/0.45/1 with a clean bend at the midpoint -- keep in sync with
-   Scene.tsx's wallScaleAt, which mirrors this for the debug readout. */
+
+/* Take 2 */
+.overlay-layer { position: absolute; inset: 0; pointer-events: none; }
+#mountains {background-color: var(--blue-9); background-image: url('/scene/layer0a-mountains.svg'); background-size: cover; background-position: center bottom;}
+
+
+#wall {
+  background: var(--blue-7); width: 100vw; height: 100vh;
+  position: relative; z-index: 1;
+  --window-top: 8.5vh;
+  --window-h: 31vh;
+  --window-w: calc(31vh * 2040 / 1480);
+  --zoom-t: calc(var(--scroll-progress, 0) + 0.001);
+  /* translate()/scale() at the end mirror #office's click-to-zoom (2-Computer.tsx, index.css)
+     so the whole scene -- not just #office -- zooms together on #layer2-screen click. */
+  transform: translateY(calc((1 - var(--zoom-t)) * 26vh)) scale(calc(10 - 9 * var(--zoom-t))) translate(var(--click-dx, 0px), var(--click-dy, 0px)) scale(var(--click-scale, 1));
+  transform-origin: 50% 24%;
+  /* Two mask layers composited with "exclude"/"xor": the first covers the
+     whole element (opaque), the second is sized/positioned to exactly match
+     #window-cutout below (same custom properties, one source of truth) --
+     excluding it from the first punches a same-shaped transparent hole,
+     revealing whatever sits behind #wall (#mountains) through it. */
+  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  mask-size: 100% 100%, var(--window-w) var(--window-h);
+  mask-position: 0 0, 50% var(--window-top);
+  mask-repeat: no-repeat;
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+}
+
+#window { position: absolute; z-index: 2; width: 100%; height: 100%; background-image: url('/scene/layer1-window.svg'); background-size: auto 100vh; background-position: center; background-repeat: no-repeat;}
+#window-cutout { position: absolute; top: var(--window-top); left: 50%; width: var(--window-w); height: var(--window-h); transform: translateX(-50%); }
+#trim-container {min-height: 92.5vh; width: 100%;}
+.trim {background: var(--blue-9);max-height: 5vh; min-height: 5vh; border-top: 3px solid var(--off-black); border-bottom: 3px solid var(--off-black); min-width: 100%;}
+.wide-trim {width: 50px; height: 30vw; border-top: unset;}
+.glass {height: 30vw; aspect-ratio: 1;}
+
 #layer0-wall-texture { position: fixed; inset: 0; z-index: 2; background-image: url('/scene/layer0-wall-texture-poster.svg'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; --wall-seg1: calc(min(var(--scroll-progress, 0), 0.45) / 0.45 * 6); --wall-seg2: calc(max(0, min(var(--scroll-progress, 0), 1) - 0.45) / 0.55 * 3); --settle-t: calc(var(--scroll-progress, 0) / 0.2); --settle-fade: calc(1 - max(0, min(1, var(--settle-t)))); transform: translate(0, calc(28.86vh * var(--settle-fade))) scale(calc(10 - var(--wall-seg1) - var(--wall-seg2))); transform-origin: 50% 21.14%; }
-#layer1-wall-scene { position: absolute; height: 100vh; width: 100vw; border: 1px solid red; overflow-x: hidden}
+#layer1-wall-scene { position: absolute; height: 100vh; width: 100vw; overflow-x: hidden}
 #layer1-window { position: absolute; width: 100vw; height: 100vh; background-image: url('/scene/layer1-window.svg'); background-size: auto 100vh; background-position: center; background-repeat: no-repeat;}
-#layer1-window-cut {margin-top: 8.75vh; width: 38vw; height: 31vh; border: 3px solid pink; z-index: 3;}
+#layer1-window-cut {margin-top: 8.75vh; width: 38vw; height: 31vh;  z-index: 3;}
 
 #layer1-floors {width: 100vw; height: 10vh; border-top: 2px solid var(--off-black); background: var(--blue-7); position: fixed; left: 0; bottom: 0;}
 #layer1-floor-trim {height: 30%; width: 100%; background: var(--blue-8); border-bottom: 2px solid var(--off-black) }
-#neon-image { position: absolute; top: -1.5vh; left: 50%; height: 45vh; width: auto; aspect-ratio: 1963.92 / 1591.92; transform: translateX(-50%); border: 2px solid blue; }
+#neon-image { position: absolute; top: -1.5vh; left: 50%; height: 45vh; width: auto; aspect-ratio: 1963.92 / 1591.92; transform: translateX(-50%);  }
 #neon-image svg { display: block; width: 100%; height: 100%; }
 
-#layer2-wall-scene {position: absolute; top: 0; left: 0; width: 100vw; overflow-x: hidden; height: 100vh; border: 3px solid orange;}
+/* Fades in as #wall's scroll-driven scale (10 - 9 * --scroll-progress) goes from
+   3.15x (--scroll-progress = 0.76111) to 3x (--scroll-progress = 0.77778). Its z-index
+   (set inline in 1-Wall.tsx) is higher than #logo-container's z-index: 1 (0-Logo.tsx) --
+   effective because #wall (its container) is raised above StarsIntro's stacking context too.
+   #office is a sibling of #wall, not a child (see 1-Wall.tsx), so it doesn't inherit #wall's
+   mask -- but that also means it doesn't inherit #wall's zoom transform for free, so the
+   same translateY/scale formula (#wall, above) is repeated here to keep them in sync. */
+#office {
+  position: absolute; top: 0; left: 0; width: 100vw; overflow-x: hidden; height: 100vh;
+  /* .overlay-layer (#mountains, #office's parent) sets pointer-events: none so the rest of the
+     overlay doesn't block the canvas/scroll gesture surface underneath -- re-enable it here so
+     #layer2-screen (2-Computer.tsx) can actually receive hover/click. */
+  pointer-events: auto;
+  opacity: clamp(0, calc((var(--scroll-progress, 0) - 0.76111) / 0.01667), 1);
+  --zoom-t: calc(var(--scroll-progress, 0) + 0.001);
+  /* translate()/scale() at the end are #layer2-screen's click-to-zoom (2-Computer.tsx) -- kept
+     as extra functions on this SAME transform (default --click-scale: 1, --click-dx/dy: 0px)
+     rather than a wrapper element, so #office's DOM/layout stays untouched. The JS computes
+     --click-dx/dy so this second zoom pivots on the screen's own center in spite of sharing
+     this element's fixed 50% 24% transform-origin with the scroll zoom above. */
+  transform: translateY(calc((1 - var(--zoom-t)) * 26vh)) scale(calc(10 - 9 * var(--zoom-t))) translate(var(--click-dx, 0px), var(--click-dy, 0px)) scale(var(--click-scale, 1));
+  transform-origin: 50% 24%; z-index: 6;
+}
 
-#layer2-bookshelf {height: 100%; max-width: 20vw; width: 100%; border: 1px solid lime; z-index: 2; background-image: url('/scene/layer2-bookshelf.svg'); background-size: auto 50vh; background-position: 100% 105%; background-repeat: no-repeat; }
-#layer2-desk {width: 60vw; flex-grow: 1; min-width: 750px; height: 100vh; z-index: 2; border: 3px solid magenta; z-index: 3; background-image: url('/scene/layer2-desk.svg'); background-size: auto 57vh; background-repeat: no-repeat; background-position: center 110%;}
-#layer2-computer {height: 30vh; margin-top: -10vh;}
+#layer2-bookshelf {height: 100%; max-width: 20vw; width: 100%;  z-index: 2; background-image: url('/scene/layer2-bookshelf.svg'); background-size: auto 50vh; background-position: 100% 105%; background-repeat: no-repeat; }
+#layer2-desk {width: 60vw; max-width: 900px; flex-grow: 1; min-width: 750px; height: 100vh; z-index: 2;  z-index: 3; background-image: url('/scene/layer2-desk.svg'); background-size: auto 57vh; background-repeat: no-repeat; background-position: center 110%;}
+#layer2-computer {height: 30vh; aspect-ratio: 1.2; margin-top: -12vh; background-image: url('/scene/layer2-computer.svg'); background-size: contain; background-repeat: no-repeat; }
+#layer2-screen {aspect-ratio: 1.68; border: 2px solid var(--off-black); background: var(--blue-10); width: 95%; margin-top: 2.5%; z-index: 10;}
+#layer2-screen:hover {cursor: pointer; border: 3px solid red;}
 
-#layer2-poster-plant-backpack { bottom: 0; right: 0; height: 100%; max-width: 20vw; width: 100%; border: 1px solid lime; z-index: 3; background-image: url('/scene/layer2-plant-backpack.svg'); background-size: auto 60vh; background-position: 0% 90%; background-repeat: no-repeat; overflow: hidden;}
-#layer2-lamp {height: 75vh; border: 1px solid purple; position: absolute; pointer-events: none;}
-
+#layer2-poster-plant-backpack { bottom: 0; right: 0; height: 100%; max-width: 20vw; width: 100%; z-index: 3; background-image: url('/scene/layer2-plant-backpack.svg'); background-size: auto 60vh; background-position: 0% 90%; background-repeat: no-repeat; overflow: hidden; pointer-events: none;}
+#layer2-lamp {height: 75vh; position: absolute; pointer-events: none; z-index: 5; pointer-events: none;}
+#layer2-chair {height: 55vh; position: absolute; margin-bottom: -15vh; margin-right: 20vw; z-index: 6; pointer-events: none;}
 /* Logo.tsx */
 .logo-wrapper {width: 40%; max-width: 500px; min-width: 400px; padding: 2.5vh; }
 

@@ -1,27 +1,20 @@
 import { useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { ScrollControls, useScroll } from '@react-three/drei'
-import { dispatchScrollProgress } from './scrollProgress'
+import { dispatchScrollProgress } from '../scrollProgress'
 
 const CAMERA_POSITION: [number, number, number] = [0, 0, 8]
 const CAMERA_FOV = 50
-const BACKGROUND_COLOR = '#14143c'
+const BACKGROUND_COLOR = '#1f1f5c'
 
-// Mirrors #layer0-wall-texture's two-segment scale formula in index.css,
-// purely so the debug readout below can show its live value -- keep these
-// in sync if that CSS rule's numbers ever change.
-const WALL_SCALE_START = 10
-const WALL_SCALE_MID = 4
+// Mirrors #wall's simple linear scale formula in index.css, purely so the
+// debug readout below can show its live value -- keep in sync if that CSS
+// rule's numbers ever change.
+const WALL_SCALE_START = 4
 const WALL_SCALE_END = 1
-const WALL_MID_POINT = 0.45 // scroll fraction where scale hits WALL_SCALE_MID
 
 function wallScaleAt(scroll: number) {
-  if (scroll <= WALL_MID_POINT) {
-    const t = scroll / WALL_MID_POINT
-    return WALL_SCALE_START - (WALL_SCALE_START - WALL_SCALE_MID) * t
-  }
-  const t = (scroll - WALL_MID_POINT) / (1 - WALL_MID_POINT)
-  return WALL_SCALE_MID - (WALL_SCALE_MID - WALL_SCALE_END) * t
+  return WALL_SCALE_START - (WALL_SCALE_START - WALL_SCALE_END) * scroll
 }
 
 function Rig() {
@@ -54,7 +47,7 @@ export default function Scene() {
       <color attach="background" args={[BACKGROUND_COLOR]} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[5, 5, 5]} intensity={1} />
-      <ScrollControls pages={5} damping={0.25}>
+      <ScrollControls pages={5} damping={0.15}>
         <Rig />
       </ScrollControls>
     </Canvas>
