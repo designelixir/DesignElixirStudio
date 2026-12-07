@@ -13,6 +13,12 @@ const BACKGROUND_COLOR = '#1f1f5c'
 const WALL_SCALE_START = 4
 const WALL_SCALE_END = 1
 
+// Mirrors #office's opacity clamp threshold in index.css -- #office is pointer-events:none
+// by default (it's a full-viewport element) and only becomes clickable once it's actually
+// visible, so this needs to match exactly or the computer screen's click-zoom would be
+// clickable while invisible, or not clickable once faded in.
+const OFFICE_VISIBLE_THRESHOLD = 0.76111
+
 function wallScaleAt(scroll: number) {
   return WALL_SCALE_START - (WALL_SCALE_START - WALL_SCALE_END) * scroll
 }
@@ -34,6 +40,8 @@ function Rig() {
       if (debug) debug.textContent = `scroll: ${Math.round(rounded * 100)}%`
       const wallDebug = document.getElementById('wall-scale-debug')
       if (wallDebug) wallDebug.textContent = `wall scale: ${wallScaleAt(rounded).toFixed(2)}x`
+      const office = document.getElementById('office')
+      if (office) office.style.pointerEvents = rounded >= OFFICE_VISIBLE_THRESHOLD ? 'auto' : 'none'
       dispatchScrollProgress(rounded)
     }
   })

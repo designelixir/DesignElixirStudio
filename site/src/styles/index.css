@@ -226,7 +226,12 @@ button {cursor: pointer; transition: all 0.5s ease;}
   /* .overlay-layer (#mountains, #office's parent) sets pointer-events: none so the rest of the
      overlay doesn't block the canvas/scroll gesture surface underneath -- re-enable it here so
      #layer2-screen (2-Computer.tsx) can actually receive hover/click. */
-  pointer-events: auto;
+  /* Default to none: #office is a full-viewport element that exists the whole time, and with
+     pointer-events:auto unconditionally it would sit on top of the canvas and swallow every
+     wheel/touch gesture meant for ScrollControls, even while invisible (opacity 0). Scene.tsx's
+     Rig flips this to auto once --scroll-progress crosses the same 0.76111 threshold below, so
+     #layer2-screen only becomes clickable once #office is actually visible. */
+  pointer-events: none;
   opacity: clamp(0, calc((var(--scroll-progress, 0) - 0.76111) / 0.01667), 1);
   --zoom-t: calc(var(--scroll-progress, 0) + 0.001);
   /* translate()/scale() at the end are #layer2-screen's click-to-zoom (2-Computer.tsx) -- kept
