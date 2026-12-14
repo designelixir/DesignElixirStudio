@@ -5,6 +5,7 @@ import { createClient } from '@/app/utils/supabase/client';
 import { Invoice } from '@/types/globalTypes';
 import InvoiceList from './InvoiceList';
 import UninvoicedProjects from './UninvoicedProjects';
+import InvoicesSummary from './InvoicesSummary';
 import Tabs from '@/app/components/Tabs';
 import Link from 'next/link';
 
@@ -24,6 +25,8 @@ export default function InvoicesPage() {
         
       </div>
       </div>
+      {/* Paid this year, and what's still owed after partial payments */}
+      <InvoicesSummary />
       <Tabs
         tabs={[
           { name: 'Invoices', content: <InvoiceList /> },

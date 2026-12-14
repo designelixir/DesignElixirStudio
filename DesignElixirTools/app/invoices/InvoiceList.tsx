@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { fetchInvoicesAction } from '@/app/actions/invoiceActions';
 import { Invoice } from '@/types/globalTypes';
 import Link from 'next/link';
+import { invoiceTotal, invoicePaid, isPaidInFull } from './invoiceAmounts';
 
 interface InvoiceListProps {
   clientId?: string;
@@ -76,19 +77,15 @@ export default function InvoiceList({ clientId, projectId }: InvoiceListProps) {
     }
   };
 
-  const getInvoiceTotal = (invoice: Invoice): number => {
-    return (invoice.line_items_total || 0) - (invoice.adjustments || 0);
-  };
+  // Same math as the invoices summary (./invoiceAmounts)
+  const getInvoiceTotal = (invoice: Invoice): number => invoiceTotal(invoice);
 
   const getPaymentStatus = (invoice: Invoice) => {
     const payments = Array.isArray(invoice.payments) ? invoice.payments : [];
-    const total = getInvoiceTotal(invoice);
-    // Number(): amounts can come back from the database as text
-    const totalPaid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     if (payments.length === 0) return { label: 'Unpaid', color: 'orange' };
-    // Compared in cents so rounding (e.g. 99.999999) doesn't leave it "Partial"
-    if (Math.round(totalPaid * 100) >= Math.round(total * 100)) return { label: 'Paid', color: 'green' };
-    return { label: `Partial (${((totalPaid / total) * 100).toFixed(0)}%)`, color: '#f59e0b' };
+    if (isPaidInFull(invoice)) return { label: 'Paid', color: 'green' };
+    const total = invoiceTotal(invoice);
+    return { label: `Partial (${((invoicePaid(invoice) / total) * 100).toFixed(0)}%)`, color: '#f59e0b' };
   };
 
   // tracked hours = time_entries_sum (stored as hours)
