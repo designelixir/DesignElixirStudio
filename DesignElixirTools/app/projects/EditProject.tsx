@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { createClient } from '@/app/utils/supabase/client';
 import { Project } from '@/types/globalTypes';
 import ColorSelector from '../components/ColorSelector';
@@ -78,6 +79,8 @@ export default function EditProject({ projectId, onProjectUpdated }: EditProject
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // Don't let a surrounding form (e.g. Edit Client) treat this as its own submit
+    e.stopPropagation();
     setLoading(true);
     setError('');
 
@@ -154,11 +157,13 @@ export default function EditProject({ projectId, onProjectUpdated }: EditProject
 
   return (
     <>
-      <button onClick={handleOpen} className="icon-button">
+      {/* type=button: inside another form (Edit Client) it mustn't submit that form */}
+      <button type="button" onClick={handleOpen} className="icon-button" title="Edit project">
         <Image src="/pencil.svg" alt="edit icon" width={25} height={25} />
       </button>
 
-      {isOpen && (
+      {/* Rendered at the end of the page, so it works inside other modals and forms */}
+      {isOpen && createPortal(
         <div style={{
           position: 'fixed',
           top: 0,
@@ -169,7 +174,7 @@ export default function EditProject({ projectId, onProjectUpdated }: EditProject
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 1000
+          zIndex: 1001 // above the Edit Client modal
         }}>
           <div style={{
             backgroundColor: 'white',
@@ -257,7 +262,8 @@ export default function EditProject({ projectId, onProjectUpdated }: EditProject
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

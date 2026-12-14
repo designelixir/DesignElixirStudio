@@ -5,6 +5,7 @@ import { createClient as createSupabaseClient } from '@/app/utils/supabase/clien
 import { fetchClientWithProjects, clearSpecificCache } from '@/app/utils/clientUtils';
 import { Client, Project } from '@/types/globalTypes';
 import CreateProject from '../projects/CreateProject';
+import EditProject from '../projects/EditProject';
 import Image from 'next/image';
 
 interface EditClientProps {
@@ -105,6 +106,7 @@ export default function EditClient({ clientId, onClientUpdated }: EditClientProp
   const handleProjectUpdated = async () => {
     clearSpecificCache('projects');
     await loadClient();
+    onClientUpdated(); // refresh the page behind the modal too (rates, names, colors)
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -306,6 +308,8 @@ export default function EditClient({ clientId, onClientUpdated }: EditClientProp
                                 </div>
                               </div>
                             </div>
+                            {/* Same Edit Project modal as on the client and project pages */}
+                            <EditProject projectId={project.id} onProjectUpdated={handleProjectUpdated} />
                           </div>
                         ))}
                       </div>

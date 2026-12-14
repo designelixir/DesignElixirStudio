@@ -12,7 +12,8 @@ interface PDFToolbarLineItemsProps {
   onItemAdd: (item: Omit<PDFLineItem, 'id'>) => void;
   onItemRemove: (id: number) => void;
   defaultRate?: number;
-  projectHourly?: number | null; // the selected project's hourly rate (null: no client picked)
+  projectHourly?: number | null; // the project's hourly rate, else the client's (null: neither)
+  rateSource?: 'project' | 'client'; // which one projectHourly is
   useProjectRate?: boolean;
   onUseProjectRateChange?: (on: boolean) => void;
 }
@@ -32,6 +33,7 @@ export default function PDFToolbarLineItems({
   onItemRemove,
   defaultRate = 0,
   projectHourly = null,
+  rateSource = 'project',
   useProjectRate = false,
   onUseProjectRateChange,
 }: PDFToolbarLineItemsProps) {
@@ -60,7 +62,7 @@ export default function PDFToolbarLineItems({
             checked={useProjectRate}
             onChange={e => onUseProjectRateChange(e.target.checked)}
           />
-          Use project hourly rate (${projectHourly})
+          Use {rateSource} hourly rate (${projectHourly})
         </label>
       )}
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>

@@ -11,6 +11,16 @@ const BILL_TO_ADDRESSES = [
   { label: 'Denver', value: '3929 Lipan Street\nDenver, CO 80211' },
 ];
 
+// Dates are kept as 'YYYY-MM-DD' in your own time zone. toISOString() and
+// new Date('YYYY-MM-DD') both use UTC, which shifts the day in Colorado:
+// 11:59 PM on Dec 13 is already Dec 14 in UTC.
+const pad = (n: number) => String(n).padStart(2, '0');
+export const toLocalDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const fromLocalDay = (day: string) => {
+  const [y, m, d] = day.split('T')[0].split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
 interface PDFToolbarDetailsProps {
   fields: InvoiceFields;
   selectedClient: SelectedClientData | null;
@@ -33,9 +43,9 @@ export default function PDFToolbarDetails({
 {
     useEffect(() => {
   if (!fields.invDate || fields.invDue) return;
-  const due = new Date(fields.invDate);
+  const due = fromLocalDay(fields.invDate);
   due.setDate(due.getDate() + 14);
-  onFieldChange('invDue', due.toISOString().split('T')[0]);
+  onFieldChange('invDue', toLocalDay(due));
 }, [fields.invDate]);
 
 
@@ -57,8 +67,8 @@ export default function PDFToolbarDetails({
             <label>Invoice date</label>
             <SelectableCalendar
             label="Invoice date"
-            value={fields.invDate ? new Date(fields.invDate) : null}
-            onChange={(date) => onFieldChange('invDate', date.toISOString().split('T')[0])}
+            value={fields.invDate ? fromLocalDay(fields.invDate) : null}
+            onChange={(date) => onFieldChange('invDate', toLocalDay(date))}
             allowFutureDates={true}
             showPassedTimeValue={true}
             showTime={false}
@@ -68,8 +78,8 @@ export default function PDFToolbarDetails({
             <label>Due date</label>
             <SelectableCalendar
             label="Due date"
-            value={fields.invDue ? new Date(fields.invDue) : null}
-            onChange={(date) => onFieldChange('invDue', date.toISOString().split('T')[0])}
+            value={fields.invDue ? fromLocalDay(fields.invDue) : null}
+            onChange={(date) => onFieldChange('invDue', toLocalDay(date))}
             allowFutureDates={true}
             showPassedTimeValue={true}
             showTime={false}

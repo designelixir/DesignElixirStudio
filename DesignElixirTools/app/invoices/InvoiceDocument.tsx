@@ -100,9 +100,10 @@ export default function InvoiceDocument({ fields, items }: { fields: InvoiceFiel
                     <Text>{fmt(subtotal)}</Text>
                 </View>
                 <View style={s.totalsRow}>
-                    <Text style={s.totalsRowLabel}>
-                        {fields.adjustmentsDesc ? `Adjustment (${fields.adjustmentsDesc})` : 'Adjustment'}
-                    </Text>
+                    <View>
+                      <Text style={s.totalsRowLabel}>Adjustment</Text>
+                      <Text style={s.noteText}>{fields.adjustmentsDesc}</Text>
+                    </View>
                     <Text>−{fmt(adjustments)}</Text>
                 </View>
                 <View style={s.totalsFinalRow}>
@@ -116,12 +117,13 @@ export default function InvoiceDocument({ fields, items }: { fields: InvoiceFiel
                 
             </View>
             <View style={s.paymentRight}>
-              {fields.notes ? (
+              
                 <>
                   <Text style={s.noteLabel}>Notes:</Text>
+                  {fields.notes ? (
                   <Text style={s.noteText}>{fields.notes}</Text>
+                  ): null}
                 </>
-              ) : null}
               {fields.paid && (
                     <View style={s.paidBadge}>
                     <Text style={s.paidText}>PAID</Text>

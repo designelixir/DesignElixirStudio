@@ -10,6 +10,7 @@ import { createClient } from '@/app/utils/supabase/client';
 import { PaymentEntry } from './PaymentEntry';
 import { saveInvoice, applyInvoiceToTimeEntries } from './invoiceActions';
 import { useRouter } from 'next/navigation';
+import { toLocalDay } from './PDFToolbarDetails';
 
 const DEFAULT_ADDRESS = '6451 E Highway 82, Unit D\nTwin Lakes, CO 81251';
 
@@ -23,7 +24,7 @@ const DEFAULT_FIELDS: InvoiceFields = {
   toPhone: '',
   toDetails: '',
   invNumber: '',
-  invDate: new Date().toISOString().split('T')[0],
+  invDate: toLocalDay(new Date()), // today here, not in UTC
   invDue: '',
   invProject: '',
   paid: false,
@@ -106,7 +107,18 @@ const [timeEntriesMeta, setTimeEntriesMeta] = useState<{
   const [payments, setPayments] = useState<PaymentEntry[]>( invoice?.payments ?? [] );
   // When on, every hourly line item uses the selected project's hourly rate
   const [useProjectRate, setUseProjectRate] = useState(false);
-  const projectHourly = selectedClient?.project_hourly ? Number(selectedClient.project_hourly) : null;
+  const useProjectRateRef = useRef(false); // for the rate lookup below, which runs later
+  // The hourly rate for the checkbox: the project's own hourly_rate, else the client's
+  // billable rate, both read fresh from the database (not the client picker's $50
+  // fallback or the rate saved on an older invoice). Null when neither has one,
+  // which hides the checkbox.
+  const [rateLookup, setRateLookup] = useState<{ key: string; rate: number | null; source: 'project' | 'client' } | null>(null);
+  const selectedProjectId = selectedClient?.project_id || '';
+  const selectedClientId = selectedClient?.client_id || '';
+  const rateKey = `${selectedClientId}|${selectedProjectId}`;
+  const current = rateLookup?.key === rateKey ? rateLookup : null;
+  const projectHourly = current?.rate ?? null;
+  const rateSource = current?.source ?? 'project';
   const projectRate = useProjectRate ? projectHourly : null;
   const withRate = (rate: number | null) => <T extends Omit<PDFLineItem, 'id'>>(item: T): T =>
     rate !== null && item.type === 'hourly' ? { ...item, rate } : item;
@@ -163,6 +175,37 @@ const [timeEntriesMeta, setTimeEntriesMeta] = useState<{
     fetchClientDetails();
   }, [selectedClient, isEdit]);
 
+  // Look up the rate whenever the client or project changes
+  useEffect(() => {
+    if (!selectedClientId && !selectedProjectId) return;
+    let cancelled = false;
+    const supabase = createClient();
+    const positive = (v: unknown) => (v != null && Number(v) > 0 ? Number(v) : null);
+    Promise.all([
+      selectedProjectId
+        ? supabase.from('projects').select('hourly_rate').eq('id', selectedProjectId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      selectedClientId
+        ? supabase.from('clients').select('client_billable_rate').eq('id', selectedClientId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]).then(([project, client]) => {
+      if (cancelled) return;
+      if (project.error) console.error('Could not load the project hourly rate:', project.error);
+      if (client.error) console.error('Could not load the client hourly rate:', client.error);
+      const projectRate = positive(project.data?.hourly_rate);
+      const clientRate = positive(client.data?.client_billable_rate);
+      const rate = projectRate ?? clientRate;
+      setRateLookup({ key: rateKey, rate, source: projectRate !== null ? 'project' : 'client' });
+      // Switched client/project with the box on: hourly lines take the new rate
+      if (useProjectRateRef.current && rate !== null) {
+        setItems(prev => prev.map(i => (i.type === 'hourly' ? { ...i, rate } : i)));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rateKey, selectedClientId, selectedProjectId]);
+
   const set = (key: keyof InvoiceFields, val: string | boolean | number) =>
     setFields(prev => ({ ...prev, [key]: val }));
 
@@ -174,15 +217,12 @@ const [timeEntriesMeta, setTimeEntriesMeta] = useState<{
 
   const toggleProjectRate = (on: boolean) => {
     setUseProjectRate(on);
+    useProjectRateRef.current = on;
     if (on && projectHourly !== null) setItems(prev => prev.map(withRate(projectHourly)));
   };
 
-  // A different project brings its own rate to the hourly lines
-  const selectClient = (client: SelectedClientData | null) => {
-    setSelectedClient(client);
-    const rate = client?.project_hourly ? Number(client.project_hourly) : null;
-    if (useProjectRate && rate !== null) setItems(prev => prev.map(withRate(rate)));
-  };
+  // (A different project's rate is applied once it's looked up, above)
+  const selectClient = (client: SelectedClientData | null) => setSelectedClient(client);
 
   const removeItem = (id: number) =>
     setItems(prev => prev.filter(i => i.id !== id));
@@ -190,6 +230,7 @@ const [timeEntriesMeta, setTimeEntriesMeta] = useState<{
   const clearClient = () => {
     setSelectedClient(null);
     setUseProjectRate(false);
+    useProjectRateRef.current = false;
     setFields(prev => ({ ...prev, toName: '', toEmail: '', toPhone: '', invNumber: '' }));
   };
 
@@ -255,6 +296,7 @@ const handleSave = async () => {
           onClientClear={isEdit ? () => {} : clearClient}
           invoiceTotal={invoiceTotal}
           projectHourly={projectHourly}
+          rateSource={rateSource}
           useProjectRate={useProjectRate}
           onUseProjectRateChange={toggleProjectRate}
           payments={payments}

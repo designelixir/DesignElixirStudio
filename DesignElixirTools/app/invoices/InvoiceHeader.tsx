@@ -13,9 +13,20 @@ interface Props {
   isEdit: boolean;
 }
 
+// "Brown Dog Coffee" + invoice date "2026-11-03" → "BrownDogCoffee-Invoice-11.3.2026.pdf"
+export function invoiceFileName(projectName: string, invoiceDate: string) {
+  // No spaces, and nothing a file name can't hold (e.g. "/" or ":")
+  const project = projectName.replace(/[\s\\/:*?"<>|]+/g, '') || 'Draft';
+  const [y, m, d] = (invoiceDate || '').split('T')[0].split('-');
+  // Month and day without leading zeros: 01 → 1
+  const date = y && m && d ? `${Number(m)}.${Number(d)}.${y}` : 'undated';
+  return `${project}-Invoice-${date}.pdf`;
+}
+
 export default function InvoiceHeader({ fields, items, onSave, saving, isEdit }: Props) {
   const [preparing, setPreparing] = useState(false);
-  const fileName = `Invoice-${fields.toName || 'draft'}-${fields.invDate}.pdf`;
+  // Named with the invoice date picked in Details (not the first time entry's date)
+  const fileName = invoiceFileName(fields.invProject, fields.invDate);
 
   // Builds the PDF from the form as it is right now (address, items, everything),
   // so the download never lags behind the last "Update PDF Preview"

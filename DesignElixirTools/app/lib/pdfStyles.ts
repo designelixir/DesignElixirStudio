@@ -51,7 +51,7 @@ export const pdfStyles = StyleSheet.create({
   col20: { width: '20%', fontSize: 9, textAlign: 'right' },
 
   // ── Bottom: notes + totals ──
-  bottom: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
+  bottom: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
   noteLabel: { fontSize: 8, fontFamily: 'Greycliff-CF', color: '#333399', marginBottom: 4 },
   noteText: { fontSize: 9, color: '#555', lineHeight: 1.6 },
 

@@ -27,7 +27,8 @@ interface PDFToolbarProps {
   onClientSelect: (client: SelectedClientData | null) => void;
   onClientClear: () => void;
   invoiceTotal: number;
-  projectHourly: number | null; // the selected project's hourly rate
+  projectHourly: number | null; // the project's hourly rate, else the client's
+  rateSource: 'project' | 'client'; // which one projectHourly is
   useProjectRate: boolean;
   onUseProjectRateChange: (on: boolean) => void;
   payments: PaymentEntry[];
@@ -51,6 +52,7 @@ export default function PDFToolbar({
   onClientClear,
   invoiceTotal,
   projectHourly,
+  rateSource,
   useProjectRate,
   onUseProjectRateChange,
   payments,
@@ -101,6 +103,7 @@ export default function PDFToolbar({
             onItemRemove={onItemRemove}
             defaultRate={defaultRate}
             projectHourly={projectHourly}
+            rateSource={rateSource}
             useProjectRate={useProjectRate}
             onUseProjectRateChange={onUseProjectRateChange}
             onTimeEntriesSaved={onTimeEntriesSaved}
