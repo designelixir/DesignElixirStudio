@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Account, ExpenseCategory, Statement, Transaction } from '@/types/globalTypes';
 import { fetchAccountsAction } from '@/app/actions/accountActions';
-import { fetchStatementAction, getStatementFileUrlAction } from '@/app/actions/statementActions';
+import { fetchStatementAction, getStatementFileUrlAction, deleteStatementAction } from '@/app/actions/statementActions';
 import { fetchTransactionsForStatementAction } from '@/app/actions/transactionActions';
 import { fetchExpenseCategoriesAction } from '@/app/actions/expenseCategoryActions';
 import { formatDay } from '../formatDay';
@@ -28,6 +28,8 @@ const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: '
 
 export default function StatementSinglePage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
   const [statement, setStatement] = useState<Statement | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -118,6 +120,34 @@ export default function StatementSinglePage() {
   };
 
 
+  // Deletes the statement, its PDF and every transaction logged from it, then goes
+  // back to the account (or the statements list)
+  const deleteStatement = async () => {
+    if (!statement) return;
+    const net = purchasesTotal - creditsTotal;
+    const lines = [
+      `Delete “${statement.name || statement.file_name}”?`,
+      '',
+      transactions.length
+        ? `This also deletes its ${transactions.length} transaction${transactions.length === 1 ? '' : 's'} ` +
+          `(purchases ${currency.format(purchasesTotal)}, payments/credits ${currency.format(creditsTotal)}), ` +
+          `which changes ${account?.name ?? 'the account'}’s balance by ${currency.format(-net)}.`
+        : 'It has no transactions logged.',
+      '',
+      'The PDF is deleted too. This can’t be undone.',
+    ];
+    if (!window.confirm(lines.join('\n'))) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteStatementAction(statement.id);
+      router.push(account ? `/books/accounts/${account.id}` : '/books/statements');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the statement');
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className='full-width basic-padding'>
         <BooksHeader
@@ -153,6 +183,11 @@ export default function StatementSinglePage() {
                     </select>
                     {statement && ( <button type='button' onClick={viewPdf}>View PDF</button> )}
                     {statement && ( <button type='button' onClick={() => setEditingStatement(true)}>Edit</button> )}
+                    {statement && (
+                        <button type='button' onClick={deleteStatement} disabled={deleting} style={{ color: '#c0392b' }}>
+                            {deleting ? 'Deleting...' : 'Delete'}
+                        </button>
+                    )}
                 </>
             }
         />

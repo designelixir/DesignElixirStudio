@@ -53,15 +53,11 @@ function RatioPieChart({ ratio }: { ratio: number | null }) {
 export default function InvoiceList({ clientId, projectId }: InvoiceListProps) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
+  // Newest invoice_date first; invoices without a date go last
   const sorted = [...invoices].sort((a, b) => {
-    // Unpaid first
-    const aUnpaid = !a.paid ? 0 : 1;
-    const bUnpaid = !b.paid ? 0 : 1;
-    if (aUnpaid !== bUnpaid) return aUnpaid - bUnpaid;
-    // Then chronological by invoice_date
-    const aDate = a.invoice_date ? new Date(a.invoice_date).getTime() : 0;
-    const bDate = b.invoice_date ? new Date(b.invoice_date).getTime() : 0;
-    return aDate - bDate;
+    const aDate = a.invoice_date ? new Date(a.invoice_date).getTime() : -Infinity;
+    const bDate = b.invoice_date ? new Date(b.invoice_date).getTime() : -Infinity;
+    return bDate - aDate;
   });
 
   useEffect(() => {
@@ -87,9 +83,11 @@ export default function InvoiceList({ clientId, projectId }: InvoiceListProps) {
   const getPaymentStatus = (invoice: Invoice) => {
     const payments = Array.isArray(invoice.payments) ? invoice.payments : [];
     const total = getInvoiceTotal(invoice);
-    const totalPaid = payments.reduce((s, p) => s + (p.amount || 0), 0);
+    // Number(): amounts can come back from the database as text
+    const totalPaid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     if (payments.length === 0) return { label: 'Unpaid', color: 'orange' };
-    if (totalPaid >= total) return { label: 'Paid', color: 'green' };
+    // Compared in cents so rounding (e.g. 99.999999) doesn't leave it "Partial"
+    if (Math.round(totalPaid * 100) >= Math.round(total * 100)) return { label: 'Paid', color: 'green' };
     return { label: `Partial (${((totalPaid / total) * 100).toFixed(0)}%)`, color: '#f59e0b' };
   };
 
@@ -137,7 +135,7 @@ export default function InvoiceList({ clientId, projectId }: InvoiceListProps) {
         </tr>
       </thead>
       <tbody>
-        {invoices.map(invoice => {
+        {sorted.map(invoice => {
           const total = getInvoiceTotal(invoice);
           const status = getPaymentStatus(invoice);
           const { trackedHours, billedHours, ratio } = getHoursData(invoice);
@@ -152,7 +150,6 @@ export default function InvoiceList({ clientId, projectId }: InvoiceListProps) {
                 status.label.startsWith('Partial') ? 'partially-paid-invoice-row' :
                 'unpaid-invoice-row'
               }
-              style={{ opacity: invoiceYear < currentYear ? 0.25 : 1 }}
             >
               <td>
                 <Link href={`/invoices/${invoice.id}`}>

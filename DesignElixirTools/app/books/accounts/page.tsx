@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Account, Transaction } from '@/types/globalTypes';
+import { Account, Statement, Transaction } from '@/types/globalTypes';
 import { fetchAccountsAction } from '@/app/actions/accountActions';
 import { fetchFilteredTransactionsAction } from '@/app/actions/transactionActions';
+import { fetchStatementsAction } from '@/app/actions/statementActions';
 import AccountsSummary from './AccountsSummary';
 import AddAccount from './AddAccount';
 import MiniCreditCard from '../MiniCreditCard';
@@ -13,15 +14,22 @@ export default function Accounts() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   // All transactions, to work out each account's balance
   const [transactions, setTransactions] = useState<Transaction[] | null>(null);
+  // All statements, to spot a billing period that's closed with no statement yet
+  const [statements, setStatements] = useState<Statement[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
 
   const loadAccounts = async () => {
     try {
-      const [accts, txns] = await Promise.all([fetchAccountsAction(), fetchFilteredTransactionsAction()]);
+      const [accts, txns, stmts] = await Promise.all([
+        fetchAccountsAction(),
+        fetchFilteredTransactionsAction(),
+        fetchStatementsAction(),
+      ]);
       setAccounts(accts);
       setTransactions(txns);
+      setStatements(stmts);
       setError('');
     } catch (err) {
       console.error('Error fetching accounts:', err);
@@ -65,6 +73,8 @@ export default function Accounts() {
               showBalance
               showDueDate
               transactions={transactions}
+              statements={statements}
+              onStatementUploaded={loadAccounts}
             />
           ))}
         </div>

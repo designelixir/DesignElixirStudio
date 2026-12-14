@@ -12,6 +12,9 @@ interface PDFToolbarLineItemsProps {
   onItemAdd: (item: Omit<PDFLineItem, 'id'>) => void;
   onItemRemove: (id: number) => void;
   defaultRate?: number;
+  projectHourly?: number | null; // the selected project's hourly rate (null: no client picked)
+  useProjectRate?: boolean;
+  onUseProjectRateChange?: (on: boolean) => void;
 }
 
 function emptyDraft(rate = 0): Omit<PDFLineItem, 'id'> {
@@ -28,7 +31,13 @@ export default function PDFToolbarLineItems({
   onItemAdd,
   onItemRemove,
   defaultRate = 0,
+  projectHourly = null,
+  useProjectRate = false,
+  onUseProjectRateChange,
 }: PDFToolbarLineItemsProps) {
+  // While on, hourly rows use the project rate and their rate box is locked
+  const lockedRate = useProjectRate && projectHourly !== null ? projectHourly : null;
+  const rateLocked = (type: PDFLineItem['type']) => lockedRate !== null && type === 'hourly';
   const [draft, setDraft] = useState<Omit<PDFLineItem, 'id'>>(emptyDraft(defaultRate));
 
   const updateDraft = (patch: Partial<Omit<PDFLineItem, 'id'>>) =>
@@ -44,6 +53,16 @@ export default function PDFToolbarLineItems({
 
   return (
     <>
+      {projectHourly !== null && onUseProjectRateChange && (
+        <label className='flex-center-start' style={{ gap: '6px', fontSize: '13px', marginBottom: '8px', cursor: 'pointer' }}>
+          <input
+            type='checkbox'
+            checked={useProjectRate}
+            onChange={e => onUseProjectRateChange(e.target.checked)}
+          />
+          Use project hourly rate (${projectHourly})
+        </label>
+      )}
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr className='pdf-line-items-table' style={{border: 'unset!important'}}>
@@ -91,6 +110,8 @@ export default function PDFToolbarLineItems({
                   value={item.rate || ''}
                   onChange={e => onItemUpdate(item.id, { rate: parseFloat(e.target.value) || 0 })}
                   placeholder='0'
+                  disabled={rateLocked(item.type)}
+                  title={rateLocked(item.type) ? 'Uses the project hourly rate' : undefined}
                   style={{ width: '64px', textAlign: 'right' }}
                 />
               </td>
@@ -138,14 +159,16 @@ export default function PDFToolbarLineItems({
             <td style={{ padding: '3px 2px' }}>
               <input
                 type='number'
-                value={draft.rate || ''}
+                value={(rateLocked(draft.type) ? lockedRate : draft.rate) || ''}
                 onChange={e => updateDraft({ rate: parseFloat(e.target.value) || 0 })}
                 placeholder='0'
+                disabled={rateLocked(draft.type)}
+                title={rateLocked(draft.type) ? 'Uses the project hourly rate' : undefined}
                 style={{ width: '64px', textAlign: 'right' }}
               />
             </td>
             <td style={{ textAlign: 'right', fontSize: '12px', padding: '3px 4px', whiteSpace: 'nowrap', opacity: 0.4 }}>
-              ${(draft.qty * draft.rate).toFixed(2)}
+              ${(draft.qty * (rateLocked(draft.type) ? lockedRate! : draft.rate)).toFixed(2)}
             </td>
             <td style={{ textAlign: 'center' }}>
               <button

@@ -81,6 +81,20 @@ export async function updateStatementAction(
   if (error) throw new Error(error.message);
 }
 
+// Saves the balances printed on a statement's PDF (for checking only)
+export async function saveStatementBalancesAction(
+  id: string,
+  balances: { previous_balance: number | null; new_balance: number | null }
+) {
+  await requireAuth();
+  const supabase = createAdminClient();
+  const { error } = await supabase.from('statements').update(balances).eq('id', id);
+  if (error) {
+    // Most likely the 20261213000000_statement_printed_balances migration hasn't been run
+    throw new Error(`Could not save the statement's printed balances: ${error.message}`);
+  }
+}
+
 // Short-lived link for viewing a statement's PDF (the bucket is private).
 export async function getStatementFileUrlAction(filePath: string): Promise<string> {
   await requireAuth();
@@ -90,9 +104,22 @@ export async function getStatementFileUrlAction(filePath: string): Promise<strin
   return data.signedUrl;
 }
 
-export async function deleteStatementAction(id: string) {
+// Deletes the statement, every transaction logged from it (and their receipt files),
+// and its PDF. Transactions go first: deleting only the statement would leave them
+// behind, unlinked, still counting toward the account's balance.
+export async function deleteStatementAction(id: string): Promise<{ transactionsDeleted: number }> {
   await requireAuth();
   const supabase = createAdminClient();
+
+  const { data: removed, error: txError } = await supabase
+    .from('transactions')
+    .delete()
+    .eq('statement_id', id)
+    .select('receipt_path');
+  if (txError) throw new Error(txError.message);
+  const receipts = removed.map((t) => t.receipt_path).filter((p): p is string => !!p);
+  if (receipts.length) await supabase.storage.from('receipts').remove(receipts);
+
   const { data, error } = await supabase
     .from('statements')
     .delete()
@@ -101,4 +128,5 @@ export async function deleteStatementAction(id: string) {
     .single();
   if (error) throw new Error(error.message);
   if (data?.file_path) await supabase.storage.from(BUCKET).remove([data.file_path]);
+  return { transactionsDeleted: removed.length };
 }

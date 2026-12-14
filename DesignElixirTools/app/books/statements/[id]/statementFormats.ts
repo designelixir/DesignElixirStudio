@@ -1,21 +1,23 @@
 import type { Account } from '@/types/globalTypes';
 import type { PdfRow } from './pdfText';
-import type { ParsedTransaction, StatementPeriod } from './parserUtils';
-import { parseDiscoverRows } from './discoverParser';
+import type { ParsedTransaction, StatementPeriod, StatementSummary } from './parserUtils';
+import { parseDiscoverRows, readDiscoverSummary } from './discoverParser';
 import { parseChaseRows } from './chaseParser';
-import { parseAppleCardRows } from './appleCardParser';
+import { parseAppleCardRows, readAppleCardSummary } from './appleCardParser';
 
 export interface StatementFormat {
   label: string;
   parse: (rows: PdfRow[], fallbackPeriod?: StatementPeriod) => ParsedTransaction[];
   // Account brands this format is for (lowercase), used to pick it automatically
   brands: string[];
+  // The previous / new balance printed on the statement, for checking the account
+  summary?: (rows: PdfRow[]) => StatementSummary;
 }
 
 export const STATEMENT_FORMATS: Record<string, StatementFormat> = {
-  discover: { label: 'Discover', parse: parseDiscoverRows, brands: ['discover'] },
+  discover: { label: 'Discover', parse: parseDiscoverRows, brands: ['discover'], summary: readDiscoverSummary },
   chase: { label: 'Chase', parse: parseChaseRows, brands: ['chase'] },
-  apple: { label: 'Apple Card', parse: parseAppleCardRows, brands: ['apple', 'apple card'] },
+  apple: { label: 'Apple Card', parse: parseAppleCardRows, brands: ['apple', 'apple card'], summary: readAppleCardSummary },
 };
 
 // The parser key to run automatically for an account: the one picked on the

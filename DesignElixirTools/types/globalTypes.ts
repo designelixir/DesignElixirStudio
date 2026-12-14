@@ -316,6 +316,7 @@ export interface Invoice {
   paid: boolean;
   payments: InvoicePayment[];
   draft: true;
+  from_address?: string | null; // "Bill to address"; null on older invoices
 }
 
 export interface LineItem {
@@ -426,6 +427,10 @@ export interface Statement {
   period_start: string | null; // YYYY-MM-DD
   period_end: string | null;   // YYYY-MM-DD
   status: string;
+  // As printed on the PDF, for checking the account against the bank (never used to
+  // compute a balance). Null until read, or if the PDF doesn't print them.
+  previous_balance?: number | null;
+  new_balance?: number | null;
 }
 
 export interface ExpenseCategory {

@@ -1,12 +1,24 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Account, Transaction } from '@/types/globalTypes';
+import { Account, Statement, Transaction } from '@/types/globalTypes';
 import { fetchAccountAction } from '@/app/actions/accountActions';
 import { fetchFilteredTransactionsAction } from '@/app/actions/transactionActions';
 import Link from 'next/link';
 import { isOwedBalance } from './accounts/accountBalance';
 import { totalsFor } from './accounts/AccountsSummary';
+import UploadStatement from './statements/UploadStatement';
+import { missingStatements } from './statements/nextStatement';
+
+// 'YYYY-MM-DD' → 'Nov 2' (with the year when it isn't this year)
+const shortDay = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: y === new Date().getFullYear() ? undefined : 'numeric',
+  });
+};
 
 interface MiniCreditCardProps {
   accountId: string;
@@ -21,6 +33,10 @@ interface MiniCreditCardProps {
   // For showBalance: the page's transactions, to skip loading them again
   // (can include other accounts; only this account's are counted)
   transactions?: Transaction[] | null;
+  // Full card only: the page's statements (any accounts). When the billing period after
+  // this account's latest statement has closed, a button offers to upload the next one.
+  statements?: Statement[] | null;
+  onStatementUploaded?: () => void;
 }
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -46,6 +62,8 @@ export default function MiniCreditCard({
   showBalance = false,
   showDueDate = false,
   transactions: providedTransactions,
+  statements,
+  onStatementUploaded,
 }: MiniCreditCardProps) {
   const [loaded, setLoaded] = useState<{ id: string; account: Account | null } | null>(null);
   const [loadedTransactions, setLoadedTransactions] = useState<{ id: string; list: Transaction[] } | null>(null);
@@ -145,20 +163,43 @@ export default function MiniCreditCard({
     );
   }
 
+  // Billing periods since the latest statement that have closed, oldest first
+  const missing = statements ? missingStatements(statements, account.id) : [];
+
   // ---- Full card (as on the accounts page) ----
   return (
-    <Link href={href} className='account-card'>
-      {balance && <p className='no-text-spacing centered-text red-text'>+{balance}</p>}
-      <div className={`${accountTypes(account)}-wrapper account-card-symbol box-shadow`} style={{ backgroundImage: `url(/${account.name}.svg)` }}>
-        <div className='flex-start-start account-card-number'>
-          <span></span>
-          <span></span>
-          <span></span>
-          <p style={{fontSize: '12px', lineHeight: '12px', margin: '0', whiteSpace: 'nowrap'}}>{account.name}</p>
+    <div className='account-card'>
+      <Link href={href} style={{ display: 'block', color: 'inherit', textDecoration: 'inherit' }}>
+        {balance && <p className='no-text-spacing centered-text red-text'>+{balance}</p>}
+        <div className={`${accountTypes(account)}-wrapper account-card-symbol box-shadow`} style={{ backgroundImage: `url(/${account.name}.svg)` }}>
+          <div className='flex-start-start account-card-number'>
+            <span></span>
+            <span></span>
+            <span></span>
+            <p style={{fontSize: '12px', lineHeight: '12px', margin: '0', whiteSpace: 'nowrap'}}>{account.name}</p>
+          </div>
         </div>
-      </div>
-      <h3>{account.brand} {account.name}</h3>
-      {dueDateLine && <h6>{dueDateLine}</h6>}
-    </Link>
+        <h3>{account.brand} {account.name}</h3>
+        {dueDateLine && <h6>{dueDateLine}</h6>}
+      </Link>
+      {/* Outside the link, so opening the upload form doesn't open the account */}
+      {missing.length > 0 && (
+        <div className='flex-start-start flex-wrap' style={{ gap: '4px', marginTop: '6px' }}>
+          {missing.map((p) => (
+            <UploadStatement
+              key={p.end}
+              accounts={[account]}
+              defaultAccountId={account.id}
+              defaultPeriod={p}
+              onUploaded={() => onStatementUploaded?.()}
+              asModal
+              buttonLabel={<>{shortDay(p.start)} - {shortDay(p.end)}</>}
+              buttonTitle={`Missing ${shortDay(p.start)} – ${shortDay(p.end)}`}
+              buttonClassName='statement-ready-button'
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

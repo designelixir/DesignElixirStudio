@@ -1,5 +1,5 @@
 import type { PdfRow, PdfTextItem } from './pdfText';
-import { yearFor, type ParsedTransaction, type StatementPeriod } from './parserUtils';
+import { moneyAfterLabel, yearFor, type ParsedTransaction, type StatementPeriod, type StatementSummary } from './parserUtils';
 
 const FULL_DATE = /^(\d{2})\/(\d{2})\/(\d{2,4})$/; // 12/12/24 or 12/12/2024
 const SHORT_DATE = /^(\d{2})\/(\d{2})$/;           // 12/26
@@ -210,6 +210,15 @@ function parseMonthlyStatementRows(rows: PdfRow[], fallbackPeriod?: StatementPer
   }
 
   return transactions;
+}
+
+// The Account Summary's "Previous Balance $172.68" and "New Balance: $95.51"
+// (both the Discover and the Capital One layouts). Activity exports print neither.
+export function readDiscoverSummary(rows: PdfRow[]): StatementSummary {
+  return {
+    previousBalance: moneyAfterLabel(rows, /Previous Balance/),
+    newBalance: moneyAfterLabel(rows, /New Balance/),
+  };
 }
 
 // Finds "MM/DD/YYYY - MM/DD/YYYY" anywhere in the PDF

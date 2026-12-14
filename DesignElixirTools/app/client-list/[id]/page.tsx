@@ -9,6 +9,8 @@ import TimeTrackedList from '@/app/time-tracking/TimeTrackedList';
 import Link from 'next/link';
 import Image from 'next/image';
 import EditProject from '@/app/projects/EditProject';
+import Tabs from '@/app/components/Tabs';
+import InvoiceList from '@/app/invoices/InvoiceList';
 
 export default function ClientDetailPage() {
   const params = useParams();
@@ -82,63 +84,78 @@ export default function ClientDetailPage() {
       </div>
       <hr />
       
-      <h2>Projects</h2>
-      {projects.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {projects.map((project) => (
-            <div key={project.id} className="project-section full-width basic-padding">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
-                {project.client_image && (
-                  <Image 
-                    src={project.client_image} 
-                    alt={project.project_name}
-                    width={40}
-                    height={40}
-                    style={{ borderRadius: '50%', objectFit: 'cover' }}
-                  />
+      <Tabs
+        tabs={[
+          {
+            name: `Projects (${projects.length})`,
+            content: (
+              <>
+                {projects.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    {projects.map((project) => (
+                      <div key={project.id} className="project-section full-width basic-padding">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
+                          {project.client_image && (
+                            <Image 
+                              src={project.client_image} 
+                              alt={project.project_name}
+                              width={40}
+                              height={40}
+                              style={{ borderRadius: '50%', objectFit: 'cover' }}
+                            />
+                          )}
+                          <div
+                            style={{
+                              width: '15px',
+                              height: '15px',
+                              borderRadius: '50%',
+                              backgroundColor: project.color
+                            }}
+                          />
+                          <div className='flex-center-spacebetween full-width'>
+                            <h4 className='no-text-spacing'>{project.project_name}</h4>
+                            <EditProject projectId={project.id} onProjectUpdated={handleProjectUpdated} />
+                          </div>
+                          {project.deadline && (
+                            <span style={{ fontSize: '12px', color: '#666', marginLeft: '10px' }}>
+                              Deadline: {new Date(project.deadline).toLocaleDateString()}
+                            </span>
+                          )}
+                          {!project.active && (
+                            <span style={{ 
+                              fontSize: '12px', 
+                              color: '#ff9800',
+                              padding: '2px 8px',
+                              backgroundColor: '#fff3e0',
+                              borderRadius: '12px',
+                              marginLeft: '10px'
+                            }}>
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                        <TimeTrackedList 
+                          filterProjectIds={[project.id]}
+                          billableRate={project.hourly_rate || client.client_billable_rate}
+                          showCalculations={true}
+                          allowProjectSelection={false}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <span>No projects yet. Add a project in the client edit modal.</span>
                 )}
-                <div
-                  style={{
-                    width: '15px',
-                    height: '15px',
-                    borderRadius: '50%',
-                    backgroundColor: project.color
-                  }}
-                />
-                <div className='flex-center-spacebetween full-width'>
-                  <h4 className='no-text-spacing'>{project.project_name}</h4>
-                  <EditProject projectId={project.id} onProjectUpdated={handleProjectUpdated} />
-                </div>
-                {project.deadline && (
-                  <span style={{ fontSize: '12px', color: '#666', marginLeft: '10px' }}>
-                    Deadline: {new Date(project.deadline).toLocaleDateString()}
-                  </span>
-                )}
-                {!project.active && (
-                  <span style={{ 
-                    fontSize: '12px', 
-                    color: '#ff9800',
-                    padding: '2px 8px',
-                    backgroundColor: '#fff3e0',
-                    borderRadius: '12px',
-                    marginLeft: '10px'
-                  }}>
-                    Inactive
-                  </span>
-                )}
-              </div>
-              <TimeTrackedList 
-                filterProjectIds={[project.id]}
-                billableRate={project.hourly_rate || client.client_billable_rate}
-                showCalculations={true}
-                allowProjectSelection={false}
-              />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <span>No projects yet. Add a project in the client edit modal.</span>
-      )}
+              </>
+            ),
+          },
+          {
+            name: 'Invoices',
+            // Same list as /invoices, only this client's
+            content: <InvoiceList clientId={String(client.id)} />,
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -47,7 +47,7 @@ export async function saveInvoice(
 
   const totalHours = resolvedMeta ? resolvedMeta.totalSeconds / 3600 : 0;
 
-  const { data, error } = await supabase.from('invoices').upsert({
+  const row = {
     id: fields.invNumber || `${fields.invDate?.replace(/-/g, '') || new Date().toISOString().split('T')[0].replace(/-/g, '')}_${String(selectedClient?.client_id ?? 'DRAFT').slice(0, 6).toUpperCase()}`,
 
     invoice_date: fields.invDate || null,
@@ -81,7 +81,19 @@ export async function saveInvoice(
     paid: isPaid,
 
     draft: true,
-  }, { onConflict: 'id' }).select().single();
+
+    from_address: fields.fromAddress || null,
+  };
+
+  let { data, error } = await supabase.from('invoices').upsert(row, { onConflict: 'id' }).select().single();
+  // Before the 20261213000001_invoices_from_address migration runs there's no
+  // from_address column: save everything else rather than failing
+  if (error && error.message.includes('from_address')) {
+    console.warn('invoices.from_address is missing; saving without the address. Run the migration to keep it.');
+    const { from_address: _skipped, ...rest } = row;
+    void _skipped;
+    ({ data, error } = await supabase.from('invoices').upsert(rest, { onConflict: 'id' }).select().single());
+  }
 
   if (error) throw new Error(error.message);
   return data;

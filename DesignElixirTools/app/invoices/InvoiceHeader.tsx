@@ -1,15 +1,9 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import NextLink from 'next/link';
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { InvoiceFields, PDFLineItem } from '@/types/globalTypes';
 import InvoiceDocument from './InvoiceDocument';
-
-const PDFDownloadLink = dynamic(
-  () => import('@react-pdf/renderer').then(m => m.PDFDownloadLink),
-  { ssr: false }
-);
 
 interface Props {
   fields: InvoiceFields;
@@ -20,12 +14,28 @@ interface Props {
 }
 
 export default function InvoiceHeader({ fields, items, onSave, saving, isEdit }: Props) {
+  const [preparing, setPreparing] = useState(false);
   const fileName = `Invoice-${fields.toName || 'draft'}-${fields.invDate}.pdf`;
 
-  const document = useMemo(
-    () => <InvoiceDocument fields={fields} items={items} />,
-    [fields, items]
-  );
+  // Builds the PDF from the form as it is right now (address, items, everything),
+  // so the download never lags behind the last "Update PDF Preview"
+  const download = async () => {
+    setPreparing(true);
+    try {
+      const { pdf } = await import('@react-pdf/renderer');
+      const blob = await pdf(<InvoiceDocument fields={fields} items={items} />).toBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('Could not build the PDF:', err);
+    } finally {
+      setPreparing(false);
+    }
+  };
 
   return (
     <div className='flex-center-spacebetween no-flex-grow full-width calculated-time-wrapper'>
@@ -43,11 +53,9 @@ export default function InvoiceHeader({ fields, items, onSave, saving, isEdit }:
         <button onClick={onSave} disabled={saving} className='system-button'>
           {saving ? 'Saving…' : 'Save Invoice'}
         </button>
-        <PDFDownloadLink document={document} fileName={fileName}>
-          {({ loading }) => (
-            <button disabled={loading}>{loading ? 'Preparing…' : '⬇ Download PDF'}</button>
-          )}
-        </PDFDownloadLink>
+        <button onClick={download} disabled={preparing}>
+          {preparing ? 'Preparing…' : '⬇ Download PDF'}
+        </button>
       </div>
     </div>
   );

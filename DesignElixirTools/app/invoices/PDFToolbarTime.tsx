@@ -25,6 +25,9 @@ interface PDFToolbarTimeProps {
   onItemAdd: (item: Omit<PDFLineItem, 'id'>) => void;
   onItemRemove: (id: number) => void;
   defaultRate?: number;
+  projectHourly: number | null;
+  useProjectRate: boolean;
+  onUseProjectRateChange: (on: boolean) => void;
   onTimeEntriesSaved: (ids: string[], meta: { totalSeconds: number; earliest: Date | null; latest: Date | null }) => void;
 }
 
@@ -39,6 +42,9 @@ export default function PDFToolbarTime({
   onItemAdd,
   onItemRemove,
   defaultRate = 0,
+  projectHourly,
+  useProjectRate,
+  onUseProjectRateChange,
   onTimeEntriesSaved,
 }: PDFToolbarTimeProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -94,6 +100,9 @@ export default function PDFToolbarTime({
           onItemAdd={onItemAdd}
           onItemRemove={onItemRemove}
           defaultRate={defaultRate}
+          projectHourly={projectHourly}
+          useProjectRate={useProjectRate}
+          onUseProjectRateChange={onUseProjectRateChange}
         />
       </div>
     </div>

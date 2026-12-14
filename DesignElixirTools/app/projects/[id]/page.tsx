@@ -8,6 +8,7 @@ import Link from 'next/link';
 import EditProject from '../EditProject';
 import TimeTrackedList from '@/app/time-tracking/TimeTrackedList';
 import TaskList from '../TaskList';
+import InvoiceList from '@/app/invoices/InvoiceList';
 
 type TabType = 'time' | 'tasks' | 'invoices';
 
@@ -162,9 +163,8 @@ export default function ProjectDetailPage() {
       )}
 
       {activeTab === 'invoices' && (
-        <div style={{ padding: '20px 0', opacity: 0.5 }}>
-          Invoices coming soon.
-        </div>
+        // Same list as /invoices, only this project's
+        <InvoiceList projectId={String(project.id)} />
       )}
     </div>
   );

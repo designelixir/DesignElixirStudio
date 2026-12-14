@@ -11,11 +11,13 @@ import { PaymentEntry } from './PaymentEntry';
 import { saveInvoice, applyInvoiceToTimeEntries } from './invoiceActions';
 import { useRouter } from 'next/navigation';
 
+const DEFAULT_ADDRESS = '6451 E Highway 82, Unit D\nTwin Lakes, CO 81251';
+
 const DEFAULT_FIELDS: InvoiceFields = {
   fromName: 'Design Elixir Studio',
   fromEmail: 'megan@designelixir.studio',
   fromPhone: '303.960.1941',
-  fromAddress: '6451 E Highway 82, Unit D\nTwin Lakes, CO 81251',
+  fromAddress: DEFAULT_ADDRESS,
   toName: '',
   toEmail: '',
   toPhone: '',
@@ -38,7 +40,8 @@ function invoiceToFields(invoice: Invoice): InvoiceFields {
     fromName: 'Design Elixir Studio',
     fromEmail: 'megan@designelixir.studio',
     fromPhone: '303.960.1941',
-    fromAddress: '6451 E Highway 82, Unit D\nTwin Lakes, CO 81251',
+    // The address saved with the invoice (older invoices didn't save one)
+    fromAddress: invoice.from_address || DEFAULT_ADDRESS,
     toName: `${invoice.client_first} ${invoice.client_last}`,
     toEmail: invoice.client_email,
     toPhone: invoice.client_phone || '',
@@ -101,6 +104,12 @@ const [timeEntriesMeta, setTimeEntriesMeta] = useState<{
     } : null
   );
   const [payments, setPayments] = useState<PaymentEntry[]>( invoice?.payments ?? [] );
+  // When on, every hourly line item uses the selected project's hourly rate
+  const [useProjectRate, setUseProjectRate] = useState(false);
+  const projectHourly = selectedClient?.project_hourly ? Number(selectedClient.project_hourly) : null;
+  const projectRate = useProjectRate ? projectHourly : null;
+  const withRate = (rate: number | null) => <T extends Omit<PDFLineItem, 'id'>>(item: T): T =>
+    rate !== null && item.type === 'hourly' ? { ...item, rate } : item;
   const [saving, setSaving] = useState(false);
   const nextIdRef = useRef( initialItems.length > 0 ? Math.max(...initialItems.map(i => i.id)) + 1 : 1 );
   const filteredItems = useMemo(() => items.filter(i => i.desc.trim() !== ''), [items]);
@@ -108,7 +117,6 @@ const [timeEntriesMeta, setTimeEntriesMeta] = useState<{
   const [committedItems, setCommittedItems] = useState<PDFLineItem[]>(initialItems);
   const selectedTimeEntryIdsRef = useRef<string[]>([]);
   const handleCommitToPDF = () => {
-    console.log(fields.fromAddress)
     setCommittedFields(fields);
     setCommittedItems(items.filter(i => i.desc.trim() !== ''));
   };
@@ -159,16 +167,29 @@ const [timeEntriesMeta, setTimeEntriesMeta] = useState<{
     setFields(prev => ({ ...prev, [key]: val }));
 
   const updateItem = (id: number, patch: Partial<PDFLineItem>) =>
-    setItems(prev => prev.map(i => i.id === id ? { ...i, ...patch } : i));
+    setItems(prev => prev.map(i => i.id === id ? withRate(projectRate)({ ...i, ...patch }) : i));
 
   const addItem = (draft: Omit<PDFLineItem, 'id'>) =>
-    setItems(prev => [...prev, { ...draft, id: nextIdRef.current++ }]);
+    setItems(prev => [...prev, { ...withRate(projectRate)(draft), id: nextIdRef.current++ }]);
+
+  const toggleProjectRate = (on: boolean) => {
+    setUseProjectRate(on);
+    if (on && projectHourly !== null) setItems(prev => prev.map(withRate(projectHourly)));
+  };
+
+  // A different project brings its own rate to the hourly lines
+  const selectClient = (client: SelectedClientData | null) => {
+    setSelectedClient(client);
+    const rate = client?.project_hourly ? Number(client.project_hourly) : null;
+    if (useProjectRate && rate !== null) setItems(prev => prev.map(withRate(rate)));
+  };
 
   const removeItem = (id: number) =>
     setItems(prev => prev.filter(i => i.id !== id));
 
   const clearClient = () => {
     setSelectedClient(null);
+    setUseProjectRate(false);
     setFields(prev => ({ ...prev, toName: '', toEmail: '', toPhone: '', invNumber: '' }));
   };
 
@@ -209,9 +230,10 @@ const handleSave = async () => {
 
   return (
     <section className='full-width flex-start-start flex-column'>
+      {/* Download builds the PDF from the form as it is now, not the last preview */}
       <InvoiceHeader
-        fields={committedFields}
-        items={committedItems}
+        fields={fields}
+        items={filteredItems}
         onSave={handleSave}
         saving={saving}
         isEdit={isEdit}
@@ -229,9 +251,12 @@ const handleSave = async () => {
           onItemUpdate={updateItem}
           onItemAdd={addItem}
           onItemRemove={removeItem}
-          onClientSelect={isEdit ? () => {} : setSelectedClient}
+          onClientSelect={isEdit ? () => {} : selectClient}
           onClientClear={isEdit ? () => {} : clearClient}
           invoiceTotal={invoiceTotal}
+          projectHourly={projectHourly}
+          useProjectRate={useProjectRate}
+          onUseProjectRateChange={toggleProjectRate}
           payments={payments}
           onPaymentsChange={setPayments}
           onTimeEntriesSaved={(ids, meta) => {

@@ -16,6 +16,7 @@ import UploadStatement from '../../statements/UploadStatement';
 import Tabs from '@/app/components/Tabs';
 import LoanSummary from './LoanSummary';
 import StatementCoverage from './StatementCoverage';
+import StatementBalanceCheck from './StatementBalanceCheck';
 import { totalsFor } from '../AccountsSummary';
 import { computeLoanHistory } from '../loanInterest';
 import {
@@ -152,6 +153,9 @@ export default function AccountPage() {
       </div>
 
       {account.loan && <LoanSummary account={account} transactions={transactions} />}
+
+      {/* Each statement's printed balance vs. the app's, to find where they part ways */}
+      <StatementBalanceCheck account={account} statements={statements} transactions={transactions} onBalancesRead={load} />
 
       
       <Tabs

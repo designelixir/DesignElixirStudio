@@ -270,7 +270,8 @@ td h3 {font-weight: 400;}
 
 .partially-paid-invoice-row td {background: rgba(245, 158, 11,0.15);}
 .unpaid-invoice-row td {background: rgb(255, 0, 0, 0.15);}
-
+.paid-invoice-row td {opacity: 0.95;}
+.paid-invoice-row {opacity: 0.5;}
 /* Clients */
 .client-tag-wrapper {display: flex; align-items: center; justify-content: flex-start; background-color: var(--white-2); border-radius: var(--br); font-size: 12px; padding: 2.5px; gap: 5px; max-width: 250px; overflow: clip;}
 .card {width: 100%; border-radius: var(--br); padding: 10px; border: 1px solid #e0e0e0; background: #f9f9f9; }
@@ -334,6 +335,7 @@ td h3 {font-weight: 400;}
 .account-card-symbol-name {font-size: 10px; margin: 0; font-weight: 600; line-height: 10px;}
 .account-card-number {padding: 55px 5px 0;}
 .account-card-number span {height: 5px; width: 20%; background: var(--white-3); margin: 2px;}
+.statement-ready-button {font-size: 8px; margin: 0; color: black; padding: 5px; border-radius: 15px; background: white; border: 1px solid var(--red)}
 
 .fade-in{-webkit-animation:fade-in 1.2s cubic-bezier(.39,.575,.565,1.000) both;animation:fade-in 1.2s cubic-bezier(.39,.575,.565,1.000) both}
 @-webkit-keyframes fade-in{0%{opacity:0}100%{opacity:1}}@keyframes fade-in{0%{opacity:0}100%{opacity:1}}
